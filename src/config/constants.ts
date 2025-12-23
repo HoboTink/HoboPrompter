@@ -1,6 +1,6 @@
 // Application constants
 
-export const APP_NAME = 'Flow Prompter';
+export const APP_NAME = 'HoboTink Prompter';
 export const APP_DESCRIPTION = 'A prompt engineering playground for iterating on prompts with multi-model testing and AI-assisted refinement';
 
 // Static user ID for now (auth-ready structure)
@@ -16,6 +16,11 @@ export const STORAGE_KEYS = {
   ONBOARDING_COMPLETE: 'flowprompt:onboardingComplete',
   THEME: 'flowprompt:theme',
   PANEL_MODEL_ID: 'flowprompt:panelModelId', // Shared model for Evaluator & Assistant panel
+  // Prompt content persistence
+  PROMPT_CONTENT: 'flowprompt:promptContent',
+  PROMPT_INTENT: 'flowprompt:promptIntent',
+  PROMPT_EXAMPLES: 'flowprompt:promptExamples',
+  PROMPT_GUARDRAILS: 'flowprompt:promptGuardrails',
 } as const;
 
 // Keyboard shortcuts

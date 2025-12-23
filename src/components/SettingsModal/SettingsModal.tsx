@@ -68,7 +68,7 @@ export function SettingsModal() {
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
           <h2 id="settings-modal-title" className="text-lg font-semibold text-neutral-900">
-            {isWelcomeMode ? 'Welcome to Flow Prompter' : 'Settings'}
+            {isWelcomeMode ? 'Welcome to HoboTink Prompter' : 'Settings'}
           </h2>
           {!isWelcomeMode && (
             <button

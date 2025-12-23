@@ -54,21 +54,28 @@ export function usePanelModel() {
     return getBestAvailableModel(availableProviders);
   }, [availableProviders]);
 
-  // State for the selected model ID
-  const [selectedModelId, setSelectedModelIdState] = useState<string>(() => {
-    // Try to load from localStorage first
+  // Default model ID - use a consistent value for SSR to avoid hydration mismatch
+  const defaultModelId = 'claude-opus-4-5-20251101';
+
+  // State for the selected model ID - start with default, load from storage after mount
+  const [selectedModelId, setSelectedModelIdState] = useState<string>(defaultModelId);
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  // Load from localStorage after hydration to avoid SSR mismatch
+  useEffect(() => {
     const stored = getStorageItem(STORAGE_KEYS.PANEL_MODEL_ID);
     if (stored) {
       const model = getModelById(stored);
-      if (model) return stored;
+      if (model) {
+        setSelectedModelIdState(stored);
+      }
     }
-    // Fall back to best available or first tier-1 model
-    return bestDefaultModel?.id ?? 'claude-opus-4-5-20251101';
-  });
+    setIsHydrated(true);
+  }, []);
 
   // Re-validate selection when providers change or initialization completes
   useEffect(() => {
-    if (!isInitialized) return;
+    if (!isInitialized || !isHydrated) return;
 
     const currentModel = getModelById(selectedModelId);
     if (!currentModel) {
@@ -87,7 +94,7 @@ export function usePanelModel() {
       setSelectedModelIdState(bestDefaultModel.id);
       setStorageItem(STORAGE_KEYS.PANEL_MODEL_ID, bestDefaultModel.id);
     }
-  }, [isInitialized, isProviderAvailable, selectedModelId, bestDefaultModel]);
+  }, [isInitialized, isHydrated, isProviderAvailable, selectedModelId, bestDefaultModel]);
 
   // Handler to change the selected model
   const setSelectedModelId = useCallback((modelId: string) => {

@@ -6,6 +6,27 @@ import type { Prompt, RunParameters, ExecutionSnapshot, PromptVersion, PromptExa
 import type { StreamingState } from '@/types/streaming';
 import { initialStreamingState } from '@/types/streaming';
 import { ModelConfig, getModelById, ProviderType } from '@/config/providers';
+import { STORAGE_KEYS } from '@/config/constants';
+
+// Helper to safely get from localStorage
+function getStorageItem(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+// Helper to safely set localStorage
+function setStorageItem(key: string, value: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 // Enable Map/Set support for Immer
 enableMapSet();
@@ -64,6 +85,9 @@ interface ExecutionState {
 
   // The last prompt that was actually sent to the models (combined with intent/examples/guardrails)
   lastSentPrompt: string | null;
+
+  // Whether the store has been initialized from localStorage
+  isInitialized: boolean;
 }
 
 interface ExecutionActions {
@@ -124,6 +148,9 @@ interface ExecutionActions {
   // Last sent prompt tracking
   setLastSentPrompt: (prompt: string) => void;
 
+  // Persistence
+  loadFromStorage: () => void;
+
   // Reset
   reset: () => void;
 }
@@ -141,6 +168,7 @@ const initialState: ExecutionState = {
   promptExamples: [],
   promptGuardrails: '',
   lastSentPrompt: null,
+  isInitialized: false,
 };
 
 export const useExecutionStore = create<ExecutionState & ExecutionActions>()(
@@ -156,7 +184,7 @@ export const useExecutionStore = create<ExecutionState & ExecutionActions>()(
         state.completedRuns.clear();
       }),
 
-    updatePromptContent: (content) =>
+    updatePromptContent: (content) => {
       set((state) => {
         console.log('[executionStore] updatePromptContent called:', {
           hasCurrentPrompt: !!state.currentPrompt,
@@ -169,7 +197,9 @@ export const useExecutionStore = create<ExecutionState & ExecutionActions>()(
         } else {
           console.error('[executionStore] No currentPrompt to update!');
         }
-      }),
+      });
+      setStorageItem(STORAGE_KEYS.PROMPT_CONTENT, content);
+    },
 
     updatePromptName: (name) =>
       set((state) => {
@@ -445,29 +475,37 @@ export const useExecutionStore = create<ExecutionState & ExecutionActions>()(
       }),
 
     // Intent management
-    updateIntent: (content) =>
+    updateIntent: (content) => {
       set((state) => {
         state.promptIntent = content;
-      }),
+      });
+      setStorageItem(STORAGE_KEYS.PROMPT_INTENT, content);
+    },
 
-    setIntent: (content) =>
+    setIntent: (content) => {
       set((state) => {
         state.promptIntent = content;
-      }),
+      });
+      setStorageItem(STORAGE_KEYS.PROMPT_INTENT, content);
+    },
 
     // Guardrails management
-    updateGuardrails: (content) =>
+    updateGuardrails: (content) => {
       set((state) => {
         state.promptGuardrails = content;
-      }),
+      });
+      setStorageItem(STORAGE_KEYS.PROMPT_GUARDRAILS, content);
+    },
 
-    setGuardrails: (content) =>
+    setGuardrails: (content) => {
       set((state) => {
         state.promptGuardrails = content;
-      }),
+      });
+      setStorageItem(STORAGE_KEYS.PROMPT_GUARDRAILS, content);
+    },
 
     // Examples management
-    addExample: (type) =>
+    addExample: (type) => {
       set((state) => {
         const newExample: PromptExample = {
           id: `example-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
@@ -475,39 +513,93 @@ export const useExecutionStore = create<ExecutionState & ExecutionActions>()(
           type,
         };
         state.promptExamples.push(newExample);
-      }),
+      });
+      // Persist after state update
+      const examples = get().promptExamples;
+      setStorageItem(STORAGE_KEYS.PROMPT_EXAMPLES, JSON.stringify(examples));
+    },
 
-    updateExample: (id, content) =>
+    updateExample: (id, content) => {
       set((state) => {
         const example = state.promptExamples.find((ex) => ex.id === id);
         if (example) {
           example.content = content;
         }
-      }),
+      });
+      const examples = get().promptExamples;
+      setStorageItem(STORAGE_KEYS.PROMPT_EXAMPLES, JSON.stringify(examples));
+    },
 
-    removeExample: (id) =>
+    removeExample: (id) => {
       set((state) => {
         state.promptExamples = state.promptExamples.filter((ex) => ex.id !== id);
-      }),
+      });
+      const examples = get().promptExamples;
+      setStorageItem(STORAGE_KEYS.PROMPT_EXAMPLES, JSON.stringify(examples));
+    },
 
-    toggleExampleType: (id) =>
+    toggleExampleType: (id) => {
       set((state) => {
         const example = state.promptExamples.find((ex) => ex.id === id);
         if (example) {
           example.type = example.type === 'positive' ? 'negative' : 'positive';
         }
-      }),
+      });
+      const examples = get().promptExamples;
+      setStorageItem(STORAGE_KEYS.PROMPT_EXAMPLES, JSON.stringify(examples));
+    },
 
-    setExamples: (examples) =>
+    setExamples: (examples) => {
       set((state) => {
         state.promptExamples = examples;
-      }),
+      });
+      setStorageItem(STORAGE_KEYS.PROMPT_EXAMPLES, JSON.stringify(examples));
+    },
 
     // Last sent prompt tracking
     setLastSentPrompt: (prompt) =>
       set((state) => {
         state.lastSentPrompt = prompt;
       }),
+
+    // Persistence - load saved prompt data from localStorage
+    loadFromStorage: () => {
+      if (get().isInitialized) return;
+
+      const savedIntent = getStorageItem(STORAGE_KEYS.PROMPT_INTENT) ?? '';
+      const savedGuardrails = getStorageItem(STORAGE_KEYS.PROMPT_GUARDRAILS) ?? '';
+      const savedContent = getStorageItem(STORAGE_KEYS.PROMPT_CONTENT) ?? '';
+
+      let savedExamples: PromptExample[] = [];
+      try {
+        const examplesJson = getStorageItem(STORAGE_KEYS.PROMPT_EXAMPLES);
+        if (examplesJson) {
+          savedExamples = JSON.parse(examplesJson);
+        }
+      } catch {
+        // Ignore JSON parse errors
+      }
+
+      set((state) => {
+        state.promptIntent = savedIntent;
+        state.promptGuardrails = savedGuardrails;
+        state.promptExamples = savedExamples;
+        // Initialize currentPrompt with saved content if it exists
+        if (savedContent && !state.currentPrompt) {
+          state.currentPrompt = {
+            id: 'local-prompt',
+            name: 'Untitled Prompt',
+            contentMarkdown: savedContent,
+            projectId: '',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          };
+        } else if (savedContent && state.currentPrompt) {
+          state.currentPrompt.contentMarkdown = savedContent;
+        }
+        state.isInitialized = true;
+      });
+    },
 
     // Reset
     reset: () => set(initialState),

@@ -6,7 +6,7 @@ import { useExecutePrompt } from '../../../hooks/useExecutePrompt';
 import { STORAGE_KEYS } from '@/config/constants';
 
 export function useWorkspace() {
-  const { currentPrompt, selectedModelIds, isExecuting, getExecutionSnapshot, promptIntent, promptExamples, completedRuns } =
+  const { currentPrompt, selectedModelIds, isExecuting, getExecutionSnapshot, promptIntent, promptExamples, completedRuns, loadFromStorage: loadExecutionFromStorage } =
     useExecutionStore();
   const { updateExecutionSnapshot } = useAssistantStore();
   const { currentEvaluation } = useEvaluatorStore();
@@ -16,16 +16,17 @@ export function useWorkspace() {
     serverConfiguredProviders,
     serverProvidersLoaded,
     openSettingsModal,
-    loadFromStorage,
+    loadFromStorage: loadSettingsFromStorage,
     fetchServerProviders,
   } = useSettingsStore();
   const { executeAll } = useExecutePrompt();
 
-  // Initialize settings from localStorage and fetch server providers on mount
+  // Initialize settings and execution state from localStorage on mount
   useEffect(() => {
-    loadFromStorage();
+    loadSettingsFromStorage();
+    loadExecutionFromStorage();
     fetchServerProviders();
-  }, [loadFromStorage, fetchServerProviders]);
+  }, [loadSettingsFromStorage, loadExecutionFromStorage, fetchServerProviders]);
 
   // Show welcome modal on first launch (no local API keys, no server providers, not onboarded)
   useEffect(() => {

@@ -59,14 +59,14 @@ export function Workspace() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Image
-              src="/logo-flow-prompter-1.png"
-              alt="Flow Prompter"
+              src="/logo-hobotink.svg"
+              alt="HoboTink Prompter"
               width={36}
               height={36}
               className="rounded-lg"
             />
-            <h1 className="text-xl font-bold text-neutral-900">Flow Prompter</h1>
-            <span className="text-sm text-neutral-500">Prompt Engineering Playground</span>
+            <h1 className="text-xl font-bold text-neutral-900">HoboTink Prompter</h1>
+            <span className="text-sm text-neutral-500">HoboTink December 2025</span>
           </div>
           <div className="flex items-center gap-3">
             <NavActions />
@@ -156,7 +156,7 @@ export function Workspace() {
             className="text-sm px-3 py-1.5 border border-neutral-200 rounded-md bg-white
                        focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent
                        cursor-pointer"
-            title={panelModel?.displayName || 'Select model'}
+            title="Select model"
           >
             {tier1Models.map((model) => {
               const available = isModelAvailable(model);
